@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planner 2º EM C - 2026</title>
+    <style>
+        :root {
+            --bg-color: #FFFFFF;
+            --text-color: #37352F;
+            --gray-bg: #F7F7F5;
+            --border-color: #E0E0E0;
+            --accent-blue: #E3F2FD;
+            --accent-red: #FFEBEE;
+            --accent-green: #E8F5E9;
+            --accent-yellow: #FFF9C4;
+            --tag-text: #4A4A4A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        /* Notion Header Style */
+        header {
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .cover-icon {
+            font-size: 4rem;
+            margin-bottom: -10px;
+            display: block;
+        }
+
+        .callout {
+            background-color: var(--gray-bg);
+            padding: 16px;
+            border-radius: 8px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Calendar Styles */
+        .calendar-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .month-title {
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            margin-bottom: 30px;
+        }
+
+        .weekday {
+            font-size: 0.75rem;
+            color: #999;
+            text-align: center;
+            padding-bottom: 5px;
+        }
+
+        .day {
+            height: 50px; /* Mobile touch target */
+            background-color: var(--gray-bg);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 4px;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.2s;
+        }
+
+        .day:hover {
+            background-color: #E0E0E0;
+        }
+
+        .day.has-event {
+            background-color: var(--accent-blue);
+            font-weight: bold;
+        }
+
+        .day.exam-day {
+            background-color: var(--accent-red);
+            border: 1px solid #ffcdd2;
+        }
+
+        .day-number {
+            font-size: 0.9rem;
+        }
+
+        .dot-container {
+            display: flex;
+            gap: 2px;
+            margin-top: 2px;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .dot.work { background-color: #2196F3; }
+        .dot.exam { background-color: #F44336; }
+        .dot.recup { background-color: #FF9800; }
+
+        /* Modal / Detail View */
+        #details-panel {
+            display: none;
+            background: white;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-radius: 12px;
+            padding: 20px;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            max-height: 80vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .event-item {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .event-item:last-child { border-bottom: none; }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            margin-right: 8px;
+            font-weight: 600;
+        }
+
+        .tag.prova { background: var(--accent-red); color: #c62828; }
+        .tag.trabalho { background: var(--accent-blue); color: #1565c0; }
+        .tag.atividade { background: var(--accent-green); color: #2e7d32; }
+        .tag.recuperacao { background: var(--accent-yellow); color: #f57f17; }
+
+        /* Accordion / Notion Toggle */
+        .toggle-section {
+            margin-bottom: 10px;
+        }
+
+        .toggle-header {
+            cursor: pointer;
+            padding: 8px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            border-radius: 4px;
+        }
+
+        .toggle-header:hover {
+            background-color: var(--gray-bg);
+        }
+
+        .toggle-header::before {
+            content: '▶';
+            font-size: 0.7rem;
+            margin-right: 10px;
+            transition: transform 0.2s;
+        }
+
+        .toggle-section.open .toggle-header::before {
+            transform: rotate(90deg);
+        }
+
+        .toggle-content {
+            display: none;
+            padding-left: 24px;
+            margin-top: 5px;
+            font-size: 0.95rem;
+        }
+
+        .toggle-section.open .toggle-content {
+            display: block;
+        }
+
+        .task-checkbox {
+            margin-right: 8px;
+        }
+
+        /* Overlay */
+        #overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.3);
+            z-index: 90;
+        }
+
+        button.close-btn {
+            background: #f5f5f5;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            float: right;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .info-block {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        /* Navigation Buttons */
+        .nav-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <span class="cover-icon">📅</span>
+        <h1>Planner 2º EM C</h1>
+        <div class="callout">
+            <span>💡</span>
+            <div>
+                <strong>1º Bimestre 2026 - Colégio Adventista</strong><br>
+                <span style="font-size: 0.9rem; color: #666;">Clique nos dias do calendário para ver detalhes.</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="calendar-controls">
+        <button class="nav-btn" onclick="changeMonth(-1)">❮ Anterior</button>
+        <div class="month-title" id="month-display">Fevereiro 2026</div>
+        <button class="nav-btn" onclick="changeMonth(1)">Próximo ❯</button>
+    </div>
+
+    <div class="calendar-grid" id="calendar">
+        </div>
+
+    <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 30px 0;">
+
+    <h2>🗂️ Guias de Estudos e Trabalhos</h2>
+    
+    <div class="toggle-section">
+        <div class="toggle-header" onclick="toggle(this)">📕 Linguagens (Port, Ing, Arte, Arg)</div>
+        <div class="toggle-content">
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>10/02 - Port:</strong> Trabalho Grupo (HQ/Charge) [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Port:</strong> Manuscrito Dupla (Romances) [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Arg:</strong> Redação ENEM [3.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>24/02 - Arg:</strong> Trabalho Quincas Borba [7.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Ing:</strong> Apresentação Oral (Família/Cultura) [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>Semanal - Ing:</strong> Carimbos e tarefas [5.0 pts]</div>
+        </div>
+    </div>
+
+    <div class="toggle-section">
+        <div class="toggle-header" onclick="toggle(this)">📐 Matemática e Investigação</div>
+        <div class="toggle-content">
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>19/02 - Mat:</strong> Mapa Mental (PG) [3.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>25/02 - Mat:</strong> Lista Online E-Class (até 04/03) [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>10/03 - Mat:</strong> Mapa Mental (Juros) [2.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>19/02 - Invest:</strong> Podcast (Evolução do Dinheiro) [10.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>26/02 - Invest:</strong> Podcast (Inflação) [10.0 pts]</div>
+        </div>
+    </div>
+
+    <div class="toggle-section">
+        <div class="toggle-header" onclick="toggle(this)">🧬 Ciências da Natureza (Bio, Fis, Qui)</div>
+        <div class="toggle-content">
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>11/02 - Bio:</strong> Prática Lab (Trazer gelatina) [3.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>19/02 - Bio:</strong> Relatório do Experimento [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>11/02 - Fis:</strong> Mapa Mental (Hidrostática) [2.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>13/02 - Fis:</strong> Mapa Mental (Calor) [2.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>20/02 - Fis:</strong> Mapa Mental (Gases) [2.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>27/02 - Fis:</strong> Braço Hidráulico (Grupo) [4.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>25/02 - Qui:</strong> Vídeo Experimento (Cristalização) [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Qui:</strong> Lista Online (até 26/02) [5.0 pts]</div>
+        </div>
+    </div>
+
+    <div class="toggle-section">
+        <div class="toggle-header" onclick="toggle(this)">🌍 Ciências Humanas (Hist, Geo, Fil, Soc)</div>
+        <div class="toggle-content">
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>13/02 - Geo:</strong> Lapbook (Urbanização/Indústria) [7.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>17/02 - Geo:</strong> Lista Online (até 24/02) [2.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>24/02 - Hist:</strong> Seminário (Ouro no Brasil) [7.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>27/02 - Fil:</strong> Vídeo (Nascimento Filosofia) [7.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Debates:</strong> Apresentação (Mito da Caverna) [6.0 pts]</div>
+        </div>
+    </div>
+
+    <div class="toggle-section">
+        <div class="toggle-header" onclick="toggle(this)">✝️ Ensino Religioso e Projeto de Vida</div>
+        <div class="toggle-content">
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>10/02 - PV:</strong> Trabalho (Emoções) [3.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>24/02 - PV:</strong> Karaokê da Motivação [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>25/02 - ER:</strong> Mapa Mental (Conceitos Deus) [5.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>11/03 - ER:</strong> Seminário (Origem Universo) [5.0 pts]</div>
+        </div>
+    </div>
+
+    <div class="toggle-section">
+        <div class="toggle-header" onclick="toggle(this)">🚀 Aprofundamentos (Itinerários)</div>
+        <div class="toggle-content">
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>09/02 - Aprof. Nat:</strong> Prática Iogurte (Turma A) [10.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Aprof. Nat:</strong> Prática Iogurte (Turma B) [10.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>23/02 - Aprof. Hist:</strong> Análise Crítica (Grupo) [7.0 pts]</div>
+            <div class="event-item"><input type="checkbox" class="task-checkbox"> <strong>09/03 - Aprof. Geo:</strong> Sabão Ecológico (Entrega) [6.0 pts]</div>
+        </div>
+    </div>
+
+    <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 30px 0;">
+    
+    <div style="background-color: #FFEBEE; padding: 15px; border-radius: 8px;">
+        <h3 style="margin-top:0; color: #c62828;">⚠️ Semana de Provas</h3>
+        <ul style="padding-left: 20px;">
+            <li><strong>09/03:</strong> Geografia / Inglês</li>
+            <li><strong>10/03:</strong> Matemática / História</li>
+            <li><strong>11/03:</strong> Química</li>
+            <li><strong>12/03:</strong> Biologia</li>
+            <li><strong>13/03:</strong> Física / Ens. Religioso</li>
+            <li><strong>16/03:</strong> Argumentação</li>
+            <li><strong>17/03:</strong> Português</li>
+            <li><strong>18/03:</strong> SIMULADO GERAL</li>
+        </ul>
+    </div>
+
+    <div id="overlay" onclick="closeModal()"></div>
+    <div id="details-panel">
+        <button class="close-btn" onclick="closeModal()">Fechar</button>
+        <h2 id="modal-date">Data</h2>
+        <div id="modal-content"></div>
+    </div>
+
+    <script>
+        // DATA BASE - All events strictly from the PDF
+        const events = {
+            "2026-02-09": [
+                { type: "atividade", title: "Filosofia: Início Lista Online", detail: "Até 18/02. E-class Prova." },
+                { type: "atividade", title: "Debates: Início Lista Online", detail: "Até 18/02. E-class Prova." },
+                { type: "trabalho", title: "Aprof. Natureza (2CNA): Prática Iogurte", detail: "Fazer iogurte em sala." }
+            ],
+            "2026-02-10": [
+                { type: "trabalho", title: "Português: Trabalho Grupo", detail: "HQ, Tirinha, Charge. Folha Canson. (Valor: 5,0)" },
+                { type: "trabalho", title: "Projeto Vida: Emoções", detail: "Responder perguntas sobre vídeo. (Valor: 3,0)" }
+            ],
+            "2026-02-11": [
+                { type: "trabalho", title: "Física: Mapa Mental", detail: "Tema: Hidrostática. (Valor: 2,0)" },
+                { type: "trabalho", title: "Biologia: Prática Lab", detail: "Trazer 1 pacote de gelatina incolor. (Valor: 3,0)" }
+            ],
+            "2026-02-13": [
+                { type: "trabalho", title: "Física: Mapa Mental", detail: "Tema: Calor (Joule/Celsius). (Valor: 2,0)" },
+                { type: "trabalho", title: "Geografia: LAPBOOK", detail: "Urbanização/Indústria. Individual. (Valor: 7,0)" }
+            ],
+            "2026-02-17": [
+                { type: "atividade", title: "Geografia: Início Lista Online", detail: "Até 24/02. E-class Prova." }
+            ],
+            "2026-02-18": [
+                { type: "atividade", title: "FIM PRAZO: Listas Filo/Debates", detail: "Último dia para listas online." }
+            ],
+            "2026-02-19": [
+                { type: "trabalho", title: "Matemática: Mapa Mental", detail: "Tema: PG (Progressão Geométrica). (Valor: 3,0)" },
+                { type: "trabalho", title: "Invest. Mat: Podcast 1", detail: "Evolução do dinheiro. Grupo. (Valor: 10,0)" },
+                { type: "trabalho", title: "Biologia: Relatório", detail: "Relatório da prática de Microbiologia. (Valor: 5,0)" }
+            ],
+            "2026-02-20": [
+                { type: "trabalho", title: "Física: Mapa Mental", detail: "Tema: Gases. (Valor: 2,0)" }
+            ],
+            "2026-02-23": [
+                { type: "trabalho", title: "Português: Trabalho Manuscrito", detail: "Dupla. Tipos de Romance. (Valor: 5,0)" },
+                { type: "trabalho", title: "Argumentação: Redação ENEM", detail: "Escrita em sala. (Valor: 3,0)" },
+                { type: "trabalho", title: "Inglês: Apresentação Oral", detail: "Família e Cultura. (Valor: 5,0)" },
+                { type: "atividade", title: "Química: Início Lista", detail: "Até 26/02. E-class." },
+                { type: "trabalho", title: "Aprof. Hist: Análise Crítica", detail: "Mini-dossiê em grupo. (Valor: 7,0)" },
+                { type: "trabalho", title: "Aprof. Nat (2CNB): Prática Iogurte", detail: "Fazer iogurte em sala." },
+                { type: "trabalho", title: "Debates: Apresentação", detail: "Mito da Caverna. (Valor: 6,0)" }
+            ],
+            "2026-02-24": [
+                { type: "trabalho", title: "Argumentação: Quincas Borba", detail: "Trabalho sobre o livro. (Valor: 7,0)" },
+                { type: "trabalho", title: "História: Seminário", detail: "Ouro no Brasil Colonial. (Valor: 7,0)" },
+                { type: "trabalho", title: "Projeto Vida: Karaokê (Pt 1)", detail: "Grupo de 4-5 alunos. (Valor: 5,0)" },
+                { type: "atividade", title: "FIM PRAZO: Geografia", detail: "Último dia Lista Online." }
+            ],
+            "2026-02-25": [
+                { type: "trabalho", title: "Química: Vídeo Experimento", detail: "Cristalização (Postar no E-class). (Valor: 5,0)" },
+                { type: "atividade", title: "Matemática: Início Lista", detail: "Até 04/03. E-class." },
+                { type: "trabalho", title: "Ens. Religioso: Mapa Mental", detail: "Conceitos sobre Deus. (Valor: 5,0)" },
+                { type: "atividade", title: "Biologia: Exercícios", detail: "Visto no livro Maratona (Reino Protista)." }
+            ],
+            "2026-02-26": [
+                { type: "trabalho", title: "Invest. Mat: Podcast 2", detail: "Inflação no Brasil. (Valor: 10,0)" },
+                { type: "atividade", title: "FIM PRAZO: Química", detail: "Último dia Lista Online." }
+            ],
+            "2026-02-27": [
+                { type: "trabalho", title: "Física: Braço Hidráulico", detail: "Construção e desafio. (Valor: 4,0)" },
+                { type: "trabalho", title: "Filosofia: Vídeo", detail: "Nascimento da Filosofia. (Valor: 7,0)" }
+            ],
+            "2026-03-02": [
+                { type: "trabalho", title: "Argumentação: Reescrita", detail: "Reescrita da Redação." },
+                { type: "trabalho", title: "Aprof. Geo: Sabão (Prática)", detail: "Produção do sabão em sala." }
+            ],
+            "2026-03-03": [
+                { type: "trabalho", title: "Projeto Vida: Karaokê (Pt 2)", detail: "Continuação apresentações." }
+            ],
+            "2026-03-04": [
+                { type: "atividade", title: "FIM PRAZO: Matemática", detail: "Último dia Lista Online." }
+            ],
+            "2026-03-09": [
+                { type: "prova", title: "PROVA: Geografia", detail: "Urbanização. (10,0)" },
+                { type: "prova", title: "PROVA: Inglês", detail: "Gramática e Texto. (10,0)" },
+                { type: "trabalho", title: "Aprof. Geo: Entrega Final", detail: "Sabão + Embalagem + Plano. (Valor: 6,0)" }
+            ],
+            "2026-03-10": [
+                { type: "prova", title: "PROVA: Matemática", detail: "PG e Potência. (10,0)" },
+                { type: "prova", title: "PROVA: História", detail: "Ideias Séc XVII/XVIII. (10,0)" },
+                { type: "trabalho", title: "Matemática: Mapa Mental", detail: "Juros Simples e Compostos. (Valor: 2,0)" }
+            ],
+            "2026-03-11": [
+                { type: "prova", title: "PROVA: Química", detail: "Cálculo Estequiométrico. (10,0)" },
+                { type: "trabalho", title: "Ens. Religioso: Seminário", detail: "Origem do Universo. (Valor: 5,0)" }
+            ],
+            "2026-03-12": [
+                { type: "prova", title: "PROVA: Biologia", detail: "Taxonomia e Vírus. (10,0)" }
+            ],
+            "2026-03-13": [
+                { type: "prova", title: "PROVA: Física", detail: "Escalas, Calor, Dilatação. (10,0)" },
+                { type: "prova", title: "PROVA: Ens. Religioso", detail: "Visão de Jesus sobre Deus. (10,0)" }
+            ],
+            "2026-03-16": [
+                { type: "prova", title: "PROVA: Argumentação", detail: "Dissertativa-argumentativa. (10,0)" }
+            ],
+            "2026-03-17": [
+                { type: "prova", title: "PROVA: Português", detail: "Romantismo/Gramática. (10,0)" }
+            ],
+            "2026-03-18": [
+                { type: "prova", title: "SIMULADO GERAL", detail: "Bônus de até 1,0 ponto." }
+            ],
+            "2026-04-06": [
+                { type: "recuperacao", title: "RECUPERAÇÃO", detail: "CH / CN / Geografia / Argumentação / Aprofundamentos" }
+            ],
+            "2026-04-07": [
+                { type: "recuperacao", title: "RECUPERAÇÃO", detail: "Projeto Vida / Matemática / Português" }
+            ],
+            "2026-04-08": [
+                { type: "recuperacao", title: "RECUPERAÇÃO", detail: "Invest. Mat / Química / Inglês" }
+            ],
+            "2026-04-09": [
+                { type: "recuperacao", title: "RECUPERAÇÃO", detail: "Biologia / História" }
+            ],
+            "2026-04-10": [
+                { type: "recuperacao", title: "RECUPERAÇÃO", detail: "Filosofia / Física / Ens. Religioso" }
+            ]
+        };
+
+        let currentMonth = 1; // 0 = Jan, 1 = Feb, 2 = Mar, 3 = Apr
+        const year = 2026;
+        const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio"];
+
+        function initCalendar() {
+            renderCalendar(currentMonth);
+        }
+
+        function changeMonth(step) {
+            currentMonth += step;
+            if (currentMonth < 1) currentMonth = 1; // Lock to Feb
+            if (currentMonth > 3) currentMonth = 3; // Lock to Apr
+            renderCalendar(currentMonth);
+        }
+
+        function renderCalendar(monthIndex) {
+            const calendarEl = document.getElementById('calendar');
+            const monthTitle = document.getElementById('month-display');
+            calendarEl.innerHTML = '';
+            monthTitle.textContent = `${monthNames[monthIndex]} ${year}`;
+
+            // Header for weekdays
+            const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+            weekdays.forEach(day => {
+                const el = document.createElement('div');
+                el.className = 'weekday';
+                el.textContent = day;
+                calendarEl.appendChild(el);
+            });
+
+            // Days calculation
+            const firstDay = new Date(year, monthIndex, 1).getDay();
+            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+            // Empty slots before 1st day
+            for (let i = 0; i < firstDay; i++) {
+                const blank = document.createElement('div');
+                calendarEl.appendChild(blank);
+            }
+
+            // Days
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayEl = document.createElement('div');
+                dayEl.className = 'day';
+                
+                const dayNum = document.createElement('span');
+                dayNum.className = 'day-number';
+                dayNum.textContent = day;
+                dayEl.appendChild(dayNum);
+
+                const todaysEvents = events[dateStr] || [];
+                
+                if (todaysEvents.length > 0) {
+                    dayEl.classList.add('has-event');
+                    const dotsContainer = document.createElement('div');
+                    dotsContainer.className = 'dot-container';
+                    
+                    let hasExam = false;
+                    todaysEvents.forEach(evt => {
+                        const dot = document.createElement('div');
+                        dot.className = `dot ${evt.type === 'prova' ? 'exam' : (evt.type === 'recuperacao' ? 'recup' : 'work')}`;
+                        dotsContainer.appendChild(dot);
+                        if(evt.type === 'prova') hasExam = true;
+                    });
+                    
+                    if(hasExam) dayEl.classList.add('exam-day');
+                    dayEl.appendChild(dotsContainer);
+                    
+                    dayEl.onclick = () => openModal(dateStr, todaysEvents);
+                }
+
+                calendarEl.appendChild(dayEl);
+            }
+        }
+
+        function openModal(dateStr, daysEvents) {
+            const modal = document.getElementById('details-panel');
+            const overlay = document.getElementById('overlay');
+            const content = document.getElementById('modal-content');
+            const dateTitle = document.getElementById('modal-date');
+
+            const [y, m, d] = dateStr.split('-');
+            dateTitle.textContent = `${d}/${m}/${y}`;
+            
+            content.innerHTML = '';
+            
+            daysEvents.forEach(evt => {
+                const div = document.createElement('div');
+                div.className = 'event-item';
+                
+                let tagClass = 'atividade';
+                if(evt.type === 'prova') tagClass = 'prova';
+                if(evt.type === 'trabalho') tagClass = 'trabalho';
+                if(evt.type === 'recuperacao') tagClass = 'recuperacao';
+
+                div.innerHTML = `
+                    <div style="margin-bottom:4px;">
+                        <span class="tag ${tagClass}">${evt.type.toUpperCase()}</span>
+                    </div>
+                    <div style="font-weight:600; font-size: 1.1rem;">${evt.title}</div>
+                    <div class="info-block">${evt.detail}</div>
+                `;
+                content.appendChild(div);
+            });
+
+            overlay.style.display = 'block';
+            modal.style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('details-panel').style.display = 'none';
+            document.getElementById('overlay').style.display = 'none';
+        }
+
+        function toggle(element) {
+            const section = element.parentElement;
+            section.classList.toggle('open');
+        }
+
+        // Initialize
+        initCalendar();
+
+    </script>
+</body>
+</html>
